@@ -57,6 +57,30 @@ class PickupPointServiceTest extends TestCase
     }
 
     #[Test]
+    public function skipsInvalidPoints(): void
+    {
+        $service = $this->getService();
+
+        $this->mockGuzzleResponse(new Response(200, [], $this->getSuccessfulLoginBody()));
+        $this->mockGuzzleResponse(new Response(200, [], $this->getPickupPointsWithInvalidPointBody()));
+
+        $this->logger->expects(self::once())
+            ->method('warning')
+            ->with(
+                '[FANCOURIER] Invalid pickup point skipped',
+                [
+                    'pickupPointId' => 'F1000006',
+                    'error' => 'Expected a string. Got: NULL',
+                ]
+            );
+
+        $pickupPoints = $service->getAll();
+
+        $this->assertCount(1, $pickupPoints);
+        $this->assertPoint($pickupPoints[0]);
+    }
+
+    #[Test]
     public function failedLogin(): void
     {
         $service = $this->getService();
@@ -99,7 +123,7 @@ class PickupPointServiceTest extends TestCase
 
     private function getService(): PickupPointService
     {
-        return new PickupPointService($this->client);
+        return new PickupPointService($this->client, new FanCourierLogger($this->logger));
     }
 
     private function getSuccessfulLoginBody(): string
@@ -110,5 +134,16 @@ class PickupPointServiceTest extends TestCase
     private function getSuccessfulPickupPointsBody(): string
     {
         return file_get_contents(__DIR__ . '/data/examplePickupPointsResponse.json');
+    }
+
+    private function getPickupPointsWithInvalidPointBody(): string
+    {
+        $data = json_decode($this->getSuccessfulPickupPointsBody(), true);
+        $invalidPoint = $data['data'][0];
+        $invalidPoint['id'] = 'F1000006';
+        $invalidPoint['address']['zipCode'] = null;
+        $data['data'][] = $invalidPoint;
+
+        return json_encode($data);
     }
 }
