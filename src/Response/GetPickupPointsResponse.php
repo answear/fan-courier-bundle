@@ -11,10 +11,12 @@ readonly class GetPickupPointsResponse implements ResponseInterface
 {
     /**
      * @param PickupPointDTO[] $pickupPoints
+     * @param array<array{id: mixed, error: string}> $invalidPickupPoints
      */
     public function __construct(
         public string $status,
         public array $pickupPoints,
+        public array $invalidPickupPoints = [],
     ) {
     }
 
@@ -22,11 +24,19 @@ readonly class GetPickupPointsResponse implements ResponseInterface
     {
         Assert::same($data['status'], 'success', 'Login failed');
 
-        $pickupPoints = array_map(
-            static fn(array $pickupPoint): PickupPointDTO => PickupPointDTO::fromArray($pickupPoint),
-            $data['data'],
-        );
+        $pickupPoints = [];
+        $invalidPickupPoints = [];
+        foreach ($data['data'] as $pickupPoint) {
+            try {
+                $pickupPoints[] = PickupPointDTO::fromArray($pickupPoint);
+            } catch (\InvalidArgumentException|\TypeError $exception) {
+                $invalidPickupPoints[] = [
+                    'id' => $pickupPoint['id'] ?? null,
+                    'error' => $exception->getMessage(),
+                ];
+            }
+        }
 
-        return new self($data['status'], $pickupPoints);
+        return new self($data['status'], $pickupPoints, $invalidPickupPoints);
     }
 }

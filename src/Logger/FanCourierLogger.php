@@ -74,6 +74,17 @@ class FanCourierLogger
         );
     }
 
+    public function logInvalidPickupPoint(mixed $pickupPointId, string $error): void
+    {
+        $this->logger->warning(
+            self::MESSAGE_PREFIX . 'Invalid pickup point skipped',
+            [
+                'pickupPointId' => $pickupPointId,
+                'error' => $error,
+            ]
+        );
+    }
+
     public function setRequestId(string $requestId): void
     {
         $this->requestId = $requestId;
